@@ -15,6 +15,9 @@ import (
 	"github.com/filipowm/terraform-provider-unifi/internal/provider/base"
 )
 
+// wlanControllerManaged ends the description of every Optional+Computed setting below.
+const wlanControllerManaged = "When unset, the controller's current value is kept."
+
 var (
 	wlanValidMinimumDataRate2g = []int{1000, 2000, 5500, 6000, 9000, 11000, 12000, 18000, 24000, 36000, 48000, 54000}
 	wlanValidMinimumDataRate5g = []int{6000, 9000, 12000, 18000, 24000, 36000, 48000, 54000}
@@ -278,14 +281,150 @@ func ResourceWLAN() *schema.Resource {
 					Type: schema.TypeString,
 				},
 			},
+			"roaming_assistant_5g_enabled": {
+				Description: "Enable the 5GHz roaming assistant, which disconnects clients whose signal drops below " +
+					"`roaming_assistant_5g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming " +
+					"assistant (e.g. 10.0.162) ignore it. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"roaming_assistant_5g_rssi": {
+				Description:  "Signal strength threshold of the 5GHz roaming assistant in dBm, `-80` to `-60`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(-80, -60),
+			},
+			"roaming_assistant_6g_enabled": {
+				Description: "Enable the 6GHz roaming assistant, which disconnects clients whose signal drops below " +
+					"`roaming_assistant_6g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming " +
+					"assistant (e.g. 10.0.162) ignore it. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"roaming_assistant_6g_rssi": {
+				Description:  "Signal strength threshold of the 6GHz roaming assistant in dBm, `-90` to `-70`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(-90, -70),
+			},
+			"dtim_mode": {
+				Description: "DTIM (Delivery Traffic Indication Message) mode: `default` uses the controller's DTIM periods, " +
+					"`custom` the periods in `dtim_2g`, `dtim_5g` and `dtim_6g`. A new WLAN defaults to `default`. " + wlanControllerManaged,
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"default", "custom"}, false),
+			},
+			"dtim_2g": {
+				Description:  "DTIM period for 2.4GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"dtim_5g": {
+				Description:  "DTIM period for 5GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"dtim_6g": {
+				Description:  "DTIM period for 6GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"group_rekey": {
+				Description: "Group key (GTK) rekey interval in seconds, `60` to `86400`. A new WLAN defaults to `3600`. " +
+					"Disabling rekeying (`0`) is not supported. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(60, 86400),
+			},
+			"wpa3_fast_roaming": {
+				Description: "Enable 802.11r fast roaming for WPA3 clients. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"mlo_enabled": {
+				Description: "Enable Wi-Fi 7 Multi-Link Operation (MLO) on supporting access points. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"optimize_iot_wifi_connectivity": {
+				Description: "Optimize connectivity for IoT devices on this WLAN. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"enhanced_iot": {
+				Description: "Enable enhanced IoT connectivity on this WLAN. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"iapp_enabled": {
+				Description: "Enable the Inter-Access Point Protocol (IAPP), which shares client state between APs for faster roaming. " +
+					"Some controller versions (e.g. 10.0.162) keep IAPP enabled and ignore `false`. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"rrm_enabled": {
+				Description: "Enable 802.11k Radio Resource Management, which gives clients a list of neighbouring APs to roam to. " +
+					wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"sae_anti_clogging": {
+				Description:  "Number of open WPA3 SAE handshakes before the AP requires an anti-clogging token, `1` to `99999`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 99999),
+			},
+			"sae_sync": {
+				Description:  "Maximum number of WPA3 SAE synchronization errors before a handshake is aborted, `1` to `99999`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 99999),
+			},
 		},
 	}
 }
 
+// resourceWLANGetResourceData builds a fresh unifi.WLAN from the Terraform data. Use it for
+// Create, where there is no existing object to preserve.
 func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*unifi.WLAN, error) {
+	// Defaults for a new WLAN; the matching attributes override them when configured.
+	w := &unifi.WLAN{
+		GroupRekey: 3600,
+		DTIMMode:   "default",
+	}
+	if err := resourceWLANApplyResourceData(d, meta, w); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// resourceWLANApplyResourceData overlays every field the schema manages onto w, leaving all other
+// fields of w untouched. Update passes the WLAN read from the controller so settings the schema
+// does not model (IAPP, RRM, MLO, IoT optimisations, ...) survive the PUT instead of being reset.
+func resourceWLANApplyResourceData(d *schema.ResourceData, meta interface{}, w *unifi.WLAN) error {
 	c, ok := meta.(*base.Client)
 	if !ok {
-		return nil, fmt.Errorf("unexpected meta type: %T", meta)
+		return fmt.Errorf("unexpected meta type: %T", meta)
 	}
 
 	security, _ := d.Get("security").(string)
@@ -303,26 +442,26 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 		// nothing
 	default:
 		if wpa3 || wpa3Transition {
-			return nil, errors.New("wpa3_support and wpa3_transition are only valid for security type wpapsk")
+			return errors.New("wpa3_support and wpa3_transition are only valid for security type wpapsk")
 		}
 	}
 	if !c.SupportsWPA3() {
 		if wpa3 || wpa3Transition {
-			return nil, fmt.Errorf("WPA 3 support is not available on controller version %q, you must be on %q or higher", c.Version, base.ControllerVersionWPA3)
+			return fmt.Errorf("WPA 3 support is not available on controller version %q, you must be on %q or higher", c.Version, base.ControllerVersionWPA3)
 		}
 	}
 
 	if wpa3Transition && pmf == "disabled" {
-		return nil, errors.New("WPA 3 transition mode requires pmf_mode to be turned on")
+		return errors.New("WPA 3 transition mode requires pmf_mode to be turned on")
 	} else if wpa3 && !wpa3Transition && pmf != "required" {
-		return nil, errors.New("for WPA 3 you must set pmf_mode to required")
+		return errors.New("for WPA 3 you must set pmf_mode to required")
 	}
 
 	macFilterEnabled, _ := d.Get("mac_filter_enabled").(bool)
 	macFilterListSet, _ := d.Get("mac_filter_list").(*schema.Set)
 	macFilterList, err := utils.SetToStringSlice(macFilterListSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !macFilterEnabled {
 		macFilterList = nil
@@ -333,7 +472,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	apGroupIDsSet, _ := d.Get("ap_group_ids").(*schema.Set)
 	apGroupIDs, err := utils.SetToStringSlice(apGroupIDsSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	wlanBand, _ := d.Get("wlan_band").(string)
 
@@ -344,7 +483,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	wlanBandsSet, _ := d.Get("wlan_bands").(*schema.Set)
 	wlanBands, err := utils.SetToStringSlice(wlanBandsSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	bandsConfigured := false
 	if raw := d.GetRawConfig(); !raw.IsNull() {
@@ -372,7 +511,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	scheduleList, _ := d.Get("schedule").([]interface{})
 	schedule, err := listToSchedules(scheduleList)
 	if err != nil {
-		return nil, fmt.Errorf("unable to process schedule block: %w", err)
+		return fmt.Errorf("unable to process schedule block: %w", err)
 	}
 
 	minRate2g, _ := d.Get("minimum_data_rate_2g_kbps").(int)
@@ -382,7 +521,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	if minRate2g != 0 || minRate5g != 0 {
 		if minRate2g == 0 || minRate5g == 0 {
 			// this is really only true I think in >= 7.2, but easier to just apply this in general
-			return nil, errors.New("you must set minimum data rates on both 2g and 5g if setting either")
+			return errors.New("you must set minimum data rates on both 2g and 5g if setting either")
 		}
 		minrateSettingPreference = "manual"
 	}
@@ -401,52 +540,89 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	uapsd, _ := d.Get("uapsd").(bool)
 	fastRoaming, _ := d.Get("fast_roaming_enabled").(bool)
 
-	return &unifi.WLAN{
-		Name:                    name,
-		XPassphrase:             passphrase,
-		HideSSID:                hideSSID,
-		IsGuest:                 isGuest,
-		NetworkID:               networkID,
-		ApGroupIDs:              apGroupIDs,
-		UserGroupID:             userGroupID,
-		Security:                security,
-		WPA3Support:             wpa3,
-		WPA3Transition:          wpa3Transition,
-		MulticastEnhanceEnabled: multicastEnhance,
-		MACFilterEnabled:        macFilterEnabled,
-		MACFilterList:           macFilterList,
-		MACFilterPolicy:         macFilterPolicy,
-		RADIUSProfileID:         radiusProfileID,
-		ScheduleWithDuration:    schedule,
-		ScheduleEnabled:         len(schedule) > 0,
-		WLANBand:                wlanBand,
-		WLANBands:               wlanBands,
-		SettingPreference:       settingPreference,
-		PMFMode:                 pmf,
+	w.Name = name
+	w.XPassphrase = passphrase
+	w.HideSSID = hideSSID
+	w.IsGuest = isGuest
+	w.NetworkID = networkID
+	w.ApGroupIDs = apGroupIDs
+	w.UserGroupID = userGroupID
+	w.Security = security
+	w.WPA3Support = wpa3
+	w.WPA3Transition = wpa3Transition
+	w.MulticastEnhanceEnabled = multicastEnhance
+	w.MACFilterEnabled = macFilterEnabled
+	w.MACFilterList = macFilterList
+	w.MACFilterPolicy = macFilterPolicy
+	w.RADIUSProfileID = radiusProfileID
+	w.ScheduleWithDuration = schedule
+	w.ScheduleEnabled = len(schedule) > 0
+	w.WLANBand = wlanBand
+	w.WLANBands = wlanBands
+	w.SettingPreference = settingPreference
+	w.PMFMode = pmf
 
-		// TODO: add to schema
-		WPAEnc:             "ccmp",
-		WPAMode:            "wpa2",
-		Enabled:            true,
-		NameCombineEnabled: true,
+	// TODO: add to schema
+	w.WPAEnc = "ccmp"
+	w.WPAMode = "wpa2"
+	w.Enabled = true
+	w.NameCombineEnabled = true
 
-		GroupRekey:         3600,
-		DTIMMode:           "default",
-		No2GhzOui:          no2ghzOui,
-		L2Isolation:        l2Isolation,
-		ProxyArp:           proxyArp,
-		BssTransition:      bssTransition,
-		UapsdEnabled:       uapsd,
-		FastRoamingEnabled: fastRoaming,
+	w.No2GhzOui = no2ghzOui
+	w.L2Isolation = l2Isolation
+	w.ProxyArp = proxyArp
+	w.BssTransition = bssTransition
+	w.UapsdEnabled = uapsd
+	w.FastRoamingEnabled = fastRoaming
 
-		MinrateSettingPreference: minrateSettingPreference,
+	w.MinrateSettingPreference = minrateSettingPreference
 
-		MinrateNgEnabled:      minRate2g != 0,
-		MinrateNgDataRateKbps: minRate2g,
+	w.MinrateNgEnabled = minRate2g != 0
+	w.MinrateNgDataRateKbps = minRate2g
 
-		MinrateNaEnabled:      minRate5g != 0,
-		MinrateNaDataRateKbps: minRate5g,
-	}, nil
+	w.MinrateNaEnabled = minRate5g != 0
+	w.MinrateNaDataRateKbps = minRate5g
+
+	overlayWLANControllerManaged(d, w)
+
+	return nil
+}
+
+// overlayWLANControllerManaged copies the Optional+Computed settings onto w only when the plan
+// changes them, so an unset attribute keeps the value w already holds (the live value on Update,
+// the defaults on Create).
+func overlayWLANControllerManaged(d *schema.ResourceData, w *unifi.WLAN) {
+	for key, field := range map[string]any{
+		"roaming_assistant_5g_enabled":   &w.RoamingAssistantNaEnabled,
+		"roaming_assistant_5g_rssi":      &w.RoamingAssistantNaRssi,
+		"roaming_assistant_6g_enabled":   &w.RoamingAssistant6EEnabled,
+		"roaming_assistant_6g_rssi":      &w.RoamingAssistant6ERssi,
+		"dtim_mode":                      &w.DTIMMode,
+		"dtim_2g":                        &w.DTIMNg,
+		"dtim_5g":                        &w.DTIMNa,
+		"dtim_6g":                        &w.DTIM6E,
+		"group_rekey":                    &w.GroupRekey,
+		"wpa3_fast_roaming":              &w.WPA3FastRoaming,
+		"mlo_enabled":                    &w.MloEnabled,
+		"optimize_iot_wifi_connectivity": &w.OptimizeIotWifiConnectivity,
+		"enhanced_iot":                   &w.EnhancedIot,
+		"iapp_enabled":                   &w.IappEnabled,
+		"rrm_enabled":                    &w.RrmEnabled,
+		"sae_anti_clogging":              &w.SaeAntiClogging,
+		"sae_sync":                       &w.SaeSync,
+	} {
+		if !d.HasChange(key) {
+			continue
+		}
+		switch p := field.(type) {
+		case *bool:
+			*p, _ = d.Get(key).(bool)
+		case *int:
+			*p, _ = d.Get(key).(int)
+		case *string:
+			*p, _ = d.Get(key).(string)
+		}
+	}
 }
 
 func resourceWLANCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -538,6 +714,24 @@ func resourceWLANSetResourceData(resp *unifi.WLAN, d *schema.ResourceData, site 
 		"pmf_mode":                  resp.PMFMode,
 		"minimum_data_rate_2g_kbps": minRate2g,
 		"minimum_data_rate_5g_kbps": minRate5g,
+
+		"roaming_assistant_5g_enabled":   resp.RoamingAssistantNaEnabled,
+		"roaming_assistant_5g_rssi":      resp.RoamingAssistantNaRssi,
+		"roaming_assistant_6g_enabled":   resp.RoamingAssistant6EEnabled,
+		"roaming_assistant_6g_rssi":      resp.RoamingAssistant6ERssi,
+		"dtim_mode":                      resp.DTIMMode,
+		"dtim_2g":                        resp.DTIMNg,
+		"dtim_5g":                        resp.DTIMNa,
+		"dtim_6g":                        resp.DTIM6E,
+		"group_rekey":                    resp.GroupRekey,
+		"wpa3_fast_roaming":              resp.WPA3FastRoaming,
+		"mlo_enabled":                    resp.MloEnabled,
+		"optimize_iot_wifi_connectivity": resp.OptimizeIotWifiConnectivity,
+		"enhanced_iot":                   resp.EnhancedIot,
+		"iapp_enabled":                   resp.IappEnabled,
+		"rrm_enabled":                    resp.RrmEnabled,
+		"sae_anti_clogging":              resp.SaeAntiClogging,
+		"sae_sync":                       resp.SaeSync,
 	} {
 		if err := d.Set(key, value); err != nil {
 			return diag.FromErr(err)
@@ -577,16 +771,28 @@ func resourceWLANUpdate(ctx context.Context, d *schema.ResourceData, meta interf
 		return diag.Errorf("unexpected meta type: %T", meta)
 	}
 
-	req, err := resourceWLANGetResourceData(d, meta)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-
-	req.ID = d.Id()
 	site, _ := d.Get("site").(string)
 	if site == "" {
 		site = c.Site
 	}
+
+	// Read-modify-write: the PUT replaces the whole WLAN, so a request built from the schema alone
+	// would reset every setting the schema does not model to its zero value. Start from the live
+	// WLAN and overlay only the managed fields.
+	req, err := c.GetWLAN(ctx, site, d.Id())
+	if errors.Is(err, unifi.ErrNotFound) {
+		// Deleted out-of-band; clear state so it is recreated on the next apply (mirrors resourceWLANRead).
+		d.SetId("")
+		return nil
+	}
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	if err := resourceWLANApplyResourceData(d, meta, req); err != nil {
+		return diag.FromErr(err)
+	}
+
+	req.ID = d.Id()
 	req.SiteID = site
 
 	// go-unifi v1.9.2's updateWLAN converts a successful-but-empty PUT response into
