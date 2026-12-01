@@ -282,10 +282,23 @@ func ResourceWLAN() *schema.Resource {
 	}
 }
 
+// resourceWLANGetResourceData builds a fresh unifi.WLAN from the Terraform data. Use it for
+// Create, where there is no existing object to preserve.
 func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*unifi.WLAN, error) {
+	w := &unifi.WLAN{}
+	if err := resourceWLANApplyResourceData(d, meta, w); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
+// resourceWLANApplyResourceData overlays every field the schema manages onto w, leaving all other
+// fields of w untouched. Update passes the WLAN read from the controller so settings the schema
+// does not model (IAPP, RRM, MLO, IoT optimisations, ...) survive the PUT instead of being reset.
+func resourceWLANApplyResourceData(d *schema.ResourceData, meta interface{}, w *unifi.WLAN) error {
 	c, ok := meta.(*base.Client)
 	if !ok {
-		return nil, fmt.Errorf("unexpected meta type: %T", meta)
+		return fmt.Errorf("unexpected meta type: %T", meta)
 	}
 
 	security, _ := d.Get("security").(string)
@@ -303,26 +316,26 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 		// nothing
 	default:
 		if wpa3 || wpa3Transition {
-			return nil, errors.New("wpa3_support and wpa3_transition are only valid for security type wpapsk")
+			return errors.New("wpa3_support and wpa3_transition are only valid for security type wpapsk")
 		}
 	}
 	if !c.SupportsWPA3() {
 		if wpa3 || wpa3Transition {
-			return nil, fmt.Errorf("WPA 3 support is not available on controller version %q, you must be on %q or higher", c.Version, base.ControllerVersionWPA3)
+			return fmt.Errorf("WPA 3 support is not available on controller version %q, you must be on %q or higher", c.Version, base.ControllerVersionWPA3)
 		}
 	}
 
 	if wpa3Transition && pmf == "disabled" {
-		return nil, errors.New("WPA 3 transition mode requires pmf_mode to be turned on")
+		return errors.New("WPA 3 transition mode requires pmf_mode to be turned on")
 	} else if wpa3 && !wpa3Transition && pmf != "required" {
-		return nil, errors.New("for WPA 3 you must set pmf_mode to required")
+		return errors.New("for WPA 3 you must set pmf_mode to required")
 	}
 
 	macFilterEnabled, _ := d.Get("mac_filter_enabled").(bool)
 	macFilterListSet, _ := d.Get("mac_filter_list").(*schema.Set)
 	macFilterList, err := utils.SetToStringSlice(macFilterListSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !macFilterEnabled {
 		macFilterList = nil
@@ -333,7 +346,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	apGroupIDsSet, _ := d.Get("ap_group_ids").(*schema.Set)
 	apGroupIDs, err := utils.SetToStringSlice(apGroupIDsSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	wlanBand, _ := d.Get("wlan_band").(string)
 
@@ -344,7 +357,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	wlanBandsSet, _ := d.Get("wlan_bands").(*schema.Set)
 	wlanBands, err := utils.SetToStringSlice(wlanBandsSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	bandsConfigured := false
 	if raw := d.GetRawConfig(); !raw.IsNull() {
@@ -372,7 +385,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	scheduleList, _ := d.Get("schedule").([]interface{})
 	schedule, err := listToSchedules(scheduleList)
 	if err != nil {
-		return nil, fmt.Errorf("unable to process schedule block: %w", err)
+		return fmt.Errorf("unable to process schedule block: %w", err)
 	}
 
 	minRate2g, _ := d.Get("minimum_data_rate_2g_kbps").(int)
@@ -382,7 +395,7 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	if minRate2g != 0 || minRate5g != 0 {
 		if minRate2g == 0 || minRate5g == 0 {
 			// this is really only true I think in >= 7.2, but easier to just apply this in general
-			return nil, errors.New("you must set minimum data rates on both 2g and 5g if setting either")
+			return errors.New("you must set minimum data rates on both 2g and 5g if setting either")
 		}
 		minrateSettingPreference = "manual"
 	}
@@ -401,52 +414,52 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 	uapsd, _ := d.Get("uapsd").(bool)
 	fastRoaming, _ := d.Get("fast_roaming_enabled").(bool)
 
-	return &unifi.WLAN{
-		Name:                    name,
-		XPassphrase:             passphrase,
-		HideSSID:                hideSSID,
-		IsGuest:                 isGuest,
-		NetworkID:               networkID,
-		ApGroupIDs:              apGroupIDs,
-		UserGroupID:             userGroupID,
-		Security:                security,
-		WPA3Support:             wpa3,
-		WPA3Transition:          wpa3Transition,
-		MulticastEnhanceEnabled: multicastEnhance,
-		MACFilterEnabled:        macFilterEnabled,
-		MACFilterList:           macFilterList,
-		MACFilterPolicy:         macFilterPolicy,
-		RADIUSProfileID:         radiusProfileID,
-		ScheduleWithDuration:    schedule,
-		ScheduleEnabled:         len(schedule) > 0,
-		WLANBand:                wlanBand,
-		WLANBands:               wlanBands,
-		SettingPreference:       settingPreference,
-		PMFMode:                 pmf,
+	w.Name = name
+	w.XPassphrase = passphrase
+	w.HideSSID = hideSSID
+	w.IsGuest = isGuest
+	w.NetworkID = networkID
+	w.ApGroupIDs = apGroupIDs
+	w.UserGroupID = userGroupID
+	w.Security = security
+	w.WPA3Support = wpa3
+	w.WPA3Transition = wpa3Transition
+	w.MulticastEnhanceEnabled = multicastEnhance
+	w.MACFilterEnabled = macFilterEnabled
+	w.MACFilterList = macFilterList
+	w.MACFilterPolicy = macFilterPolicy
+	w.RADIUSProfileID = radiusProfileID
+	w.ScheduleWithDuration = schedule
+	w.ScheduleEnabled = len(schedule) > 0
+	w.WLANBand = wlanBand
+	w.WLANBands = wlanBands
+	w.SettingPreference = settingPreference
+	w.PMFMode = pmf
 
-		// TODO: add to schema
-		WPAEnc:             "ccmp",
-		WPAMode:            "wpa2",
-		Enabled:            true,
-		NameCombineEnabled: true,
+	// TODO: add to schema
+	w.WPAEnc = "ccmp"
+	w.WPAMode = "wpa2"
+	w.Enabled = true
+	w.NameCombineEnabled = true
 
-		GroupRekey:         3600,
-		DTIMMode:           "default",
-		No2GhzOui:          no2ghzOui,
-		L2Isolation:        l2Isolation,
-		ProxyArp:           proxyArp,
-		BssTransition:      bssTransition,
-		UapsdEnabled:       uapsd,
-		FastRoamingEnabled: fastRoaming,
+	w.GroupRekey = 3600
+	w.DTIMMode = "default"
+	w.No2GhzOui = no2ghzOui
+	w.L2Isolation = l2Isolation
+	w.ProxyArp = proxyArp
+	w.BssTransition = bssTransition
+	w.UapsdEnabled = uapsd
+	w.FastRoamingEnabled = fastRoaming
 
-		MinrateSettingPreference: minrateSettingPreference,
+	w.MinrateSettingPreference = minrateSettingPreference
 
-		MinrateNgEnabled:      minRate2g != 0,
-		MinrateNgDataRateKbps: minRate2g,
+	w.MinrateNgEnabled = minRate2g != 0
+	w.MinrateNgDataRateKbps = minRate2g
 
-		MinrateNaEnabled:      minRate5g != 0,
-		MinrateNaDataRateKbps: minRate5g,
-	}, nil
+	w.MinrateNaEnabled = minRate5g != 0
+	w.MinrateNaDataRateKbps = minRate5g
+
+	return nil
 }
 
 func resourceWLANCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -577,16 +590,28 @@ func resourceWLANUpdate(ctx context.Context, d *schema.ResourceData, meta interf
 		return diag.Errorf("unexpected meta type: %T", meta)
 	}
 
-	req, err := resourceWLANGetResourceData(d, meta)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-
-	req.ID = d.Id()
 	site, _ := d.Get("site").(string)
 	if site == "" {
 		site = c.Site
 	}
+
+	// Read-modify-write: the PUT replaces the whole WLAN, so a request built from the schema alone
+	// would reset every setting the schema does not model to its zero value. Start from the live
+	// WLAN and overlay only the managed fields.
+	req, err := c.GetWLAN(ctx, site, d.Id())
+	if errors.Is(err, unifi.ErrNotFound) {
+		// Deleted out-of-band; clear state so it is recreated on the next apply (mirrors resourceWLANRead).
+		d.SetId("")
+		return nil
+	}
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	if err := resourceWLANApplyResourceData(d, meta, req); err != nil {
+		return diag.FromErr(err)
+	}
+
+	req.ID = d.Id()
 	req.SiteID = site
 
 	// go-unifi v1.9.2's updateWLAN converts a successful-but-empty PUT response into

@@ -1,9 +1,14 @@
 package acctest
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"testing"
+
+	"github.com/filipowm/go-unifi/unifi"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/filipowm/terraform-provider-unifi/internal/provider/base"
 	pt "github.com/filipowm/terraform-provider-unifi/internal/provider/testing"
@@ -352,6 +357,83 @@ func TestAccWLAN_minimum_data_rate(t *testing.T) {
 				),
 			},
 			pt.ImportStep("unifi_wlan.test"),
+		},
+	})
+}
+
+// TestAccWLAN_preservesUnmodeledFields guards the read-modify-write in Update: settings with no
+// schema attribute (set here through the SDK, as the UniFi UI would) must survive an update of an
+// unrelated attribute instead of being reset to zero values by the update request.
+func TestAccWLAN_preservesUnmodeledFields(t *testing.T) {
+	name := acctest.RandomWithPrefix("tfacc")
+	subnet, vlan := pt.GetTestVLAN(t)
+
+	// setUnmodeled writes settings the provider does not manage, bypassing Terraform.
+	setUnmodeled := func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources["unifi_wlan.test"]
+		if !ok {
+			return errors.New("unifi_wlan.test not found in state")
+		}
+		ctx := context.Background()
+		w, err := testClient.GetWLAN(ctx, rs.Primary.Attributes["site"], rs.Primary.ID)
+		if err != nil {
+			return err
+		}
+		w.IappEnabled = true
+		w.RrmEnabled = true
+		// go-unifi reports a successful-but-empty PUT response as ErrNotFound (issue #98); the
+		// checkUnmodeled that follows confirms whether the write landed.
+		_, err = testClient.UpdateWLAN(ctx, rs.Primary.Attributes["site"], w)
+		if err != nil && !errors.Is(err, unifi.ErrNotFound) {
+			return err
+		}
+		return nil
+	}
+
+	// checkUnmodeled reads the WLAN back from the controller and checks the seeded settings are
+	// still set. failure says what a mismatch means in the step that runs it.
+	checkUnmodeled := func(failure string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			rs, ok := s.RootModule().Resources["unifi_wlan.test"]
+			if !ok {
+				return errors.New("unifi_wlan.test not found in state")
+			}
+			w, err := testClient.GetWLAN(context.Background(), rs.Primary.Attributes["site"], rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+			var bad []string
+			if !w.IappEnabled {
+				bad = append(bad, "iapp_enabled")
+			}
+			if !w.RrmEnabled {
+				bad = append(bad, "rrm_enabled")
+			}
+			if len(bad) > 0 {
+				return fmt.Errorf("%s: %v", failure, bad)
+			}
+			return nil
+		}
+	}
+
+	AcceptanceTest(t, AcceptanceTestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: testAccWLANConfigProxyArp(name, subnet, vlan, false),
+				// Prove the seed persisted, so a failure in the next step is the update's.
+				Check: resource.ComposeTestCheckFunc(
+					setUnmodeled,
+					checkUnmodeled("controller did not persist the seeded unmodeled settings"),
+				),
+			},
+			{
+				// Change only an unrelated attribute.
+				Config: testAccWLANConfigProxyArp(name, subnet, vlan, true),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("unifi_wlan.test", "proxy_arp", "true"),
+					checkUnmodeled("unmodeled settings were reset by update"),
+				),
+			},
 		},
 	})
 }
