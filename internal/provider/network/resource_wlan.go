@@ -33,6 +33,7 @@ func ResourceWLAN() *schema.Resource {
 		ReadContext:   resourceWLANRead,
 		UpdateContext: resourceWLANUpdate,
 		DeleteContext: resourceWLANDelete,
+		CustomizeDiff: resourceWLANCustomizeDiff,
 		Importer: &schema.ResourceImporter{
 			StateContext: base.ImportSiteAndID,
 		},
@@ -223,18 +224,32 @@ func ResourceWLAN() *schema.Resource {
 				Optional:    true,
 				Default:     false,
 			},
+			"minimum_data_rate_setting_preference": {
+				Description: "Who sets the minimum data rates: `auto` (the controller) or `manual` (`minimum_data_rate_2g_kbps` " +
+					"and `minimum_data_rate_5g_kbps`). Under `auto` the controller ignores configured rates. When unset, changing " +
+					"a rate to a non-zero value switches this to `manual`, and otherwise the controller's current value is kept.",
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"auto", "manual"}, false),
+			},
 			"minimum_data_rate_2g_kbps": {
-				Description: "Minimum data rate for 2.4GHz devices in Kbps. Use `0` to disable. Valid values: " +
+				Description: "Minimum data rate for 2.4GHz devices in Kbps, or `0` for no 2.4GHz floor. Each band is independent. " +
+					"Some controllers (e.g. 10.0.162) keep a 2.4GHz floor and ignore `0`; use `1000`, the lowest rate, there. " +
+					"When unset, the controller's current value is kept. Valid values: " +
 					utils.MarkdownValueListInt(wlanValidMinimumDataRate2g),
 				Type:         schema.TypeInt,
 				Optional:     true,
+				Computed:     true,
 				ValidateFunc: validation.IntInSlice(append([]int{0}, wlanValidMinimumDataRate2g...)),
 			},
 			"minimum_data_rate_5g_kbps": {
-				Description: "Minimum data rate for 5GHz devices in Kbps. Use `0` to disable. Valid values: " +
+				Description: "Minimum data rate for 5GHz devices in Kbps, or `0` for no 5GHz floor. Each band is independent. " +
+					"When unset, the controller's current value is kept. Valid values: " +
 					utils.MarkdownValueListInt(wlanValidMinimumDataRate5g),
 				Type:         schema.TypeInt,
 				Optional:     true,
+				Computed:     true,
 				ValidateFunc: validation.IntInSlice(append([]int{0}, wlanValidMinimumDataRate5g...)),
 			},
 			"wlan_band": {
@@ -280,6 +295,35 @@ func ResourceWLAN() *schema.Resource {
 			},
 		},
 	}
+}
+
+// resourceWLANCustomizeDiff plans the minimum data rate preference: a rate changed to a non-zero
+// value needs `manual`, which is planned when the preference is unset and rejected when it is
+// configured as `auto`, so the conflict surfaces at plan time rather than as a perpetual diff.
+func resourceWLANCustomizeDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	const preference = "minimum_data_rate_setting_preference"
+
+	rateSet := false
+	for _, key := range []string{"minimum_data_rate_2g_kbps", "minimum_data_rate_5g_kbps"} {
+		if !d.HasChange(key) || !d.NewValueKnown(key) {
+			continue
+		}
+		if rate, _ := d.Get(key).(int); rate != 0 {
+			rateSet = true
+		}
+	}
+	if !rateSet {
+		return nil
+	}
+
+	if raw := d.GetRawConfig(); !raw.IsNull() && !raw.GetAttr(preference).IsNull() {
+		if p, _ := d.Get(preference).(string); p == "auto" {
+			return fmt.Errorf("%s = \"auto\" lets the controller choose the minimum data rates; set it to \"manual\" "+
+				"to apply minimum_data_rate_2g_kbps/minimum_data_rate_5g_kbps", preference)
+		}
+		return nil
+	}
+	return d.SetNew(preference, "manual")
 }
 
 func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*unifi.WLAN, error) {
@@ -375,16 +419,13 @@ func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*uni
 		return nil, fmt.Errorf("unable to process schedule block: %w", err)
 	}
 
+	// Unset, these are the values Read stored (they are Computed), so an update reproduces the
+	// controller's rates. CustomizeDiff has already planned the preference.
 	minRate2g, _ := d.Get("minimum_data_rate_2g_kbps").(int)
 	minRate5g, _ := d.Get("minimum_data_rate_5g_kbps").(int)
-
-	minrateSettingPreference := "auto"
-	if minRate2g != 0 || minRate5g != 0 {
-		if minRate2g == 0 || minRate5g == 0 {
-			// this is really only true I think in >= 7.2, but easier to just apply this in general
-			return nil, errors.New("you must set minimum data rates on both 2g and 5g if setting either")
-		}
-		minrateSettingPreference = "manual"
+	minrateSettingPreference, _ := d.Get("minimum_data_rate_setting_preference").(string)
+	if minrateSettingPreference == "" {
+		minrateSettingPreference = "auto"
 	}
 
 	name, _ := d.Get("name").(string)
@@ -500,12 +541,13 @@ func resourceWLANSetResourceData(resp *unifi.WLAN, d *schema.ResourceData, site 
 
 	schedule := listFromSchedules(resp.ScheduleWithDuration)
 
+	// A band's floor applies whenever it is enabled, whichever preference set it.
 	minRate2g := 0
-	if resp.MinrateSettingPreference != "auto" && resp.MinrateNgEnabled {
+	if resp.MinrateNgEnabled {
 		minRate2g = resp.MinrateNgDataRateKbps
 	}
 	minRate5g := 0
-	if resp.MinrateSettingPreference != "auto" && resp.MinrateNaEnabled {
+	if resp.MinrateNaEnabled {
 		minRate5g = resp.MinrateNaDataRateKbps
 	}
 
@@ -538,6 +580,8 @@ func resourceWLANSetResourceData(resp *unifi.WLAN, d *schema.ResourceData, site 
 		"pmf_mode":                  resp.PMFMode,
 		"minimum_data_rate_2g_kbps": minRate2g,
 		"minimum_data_rate_5g_kbps": minRate5g,
+
+		"minimum_data_rate_setting_preference": resp.MinrateSettingPreference,
 	} {
 		if err := d.Set(key, value); err != nil {
 			return diag.FromErr(err)
