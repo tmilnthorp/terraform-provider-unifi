@@ -1,9 +1,15 @@
 package acctest
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"testing"
+
+	"github.com/filipowm/go-unifi/unifi"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/filipowm/terraform-provider-unifi/internal/provider/base"
 	pt "github.com/filipowm/terraform-provider-unifi/internal/provider/testing"
@@ -332,9 +338,13 @@ func TestAccWLAN_minimum_data_rate(t *testing.T) {
 			},
 			pt.ImportStep("unifi_wlan.test"),
 			{
-				Config: testAccWLANConfigMinimumDataRate(name, subnet, vlan, 0, 0),
-				Check:  resource.ComposeTestCheckFunc(
-				// testCheckNetworkExists(t, "name"),
+				// A single band: no 5GHz floor. 10.0.162 ignores a 2.4GHz 0, so this step keeps that
+				// band at its lowest rate.
+				Config: testAccWLANConfigMinimumDataRate(name, subnet, vlan, 1000, 0),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("unifi_wlan.test", "minimum_data_rate_2g_kbps", "1000"),
+					resource.TestCheckResourceAttr("unifi_wlan.test", "minimum_data_rate_5g_kbps", "0"),
+					resource.TestCheckResourceAttr("unifi_wlan.test", "minimum_data_rate_setting_preference", "manual"),
 				),
 			},
 			pt.ImportStep("unifi_wlan.test"),
@@ -352,8 +362,78 @@ func TestAccWLAN_minimum_data_rate(t *testing.T) {
 				),
 			},
 			pt.ImportStep("unifi_wlan.test"),
+			{
+				// Back to automatic: the controller picks the rates, and the unset rate attributes
+				// take them without a diff.
+				Config: testAccWLANConfigMinimumDataRatePreference(name, subnet, vlan, "auto"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("unifi_wlan.test", "minimum_data_rate_setting_preference", "auto"),
+				),
+			},
+			pt.ImportStep("unifi_wlan.test"),
 		},
 	})
+}
+
+// TestAccWLAN_minimumDataRateSurvivesUnrelatedUpdate guards the update that used to rewrite a WLAN
+// left on automatic minimum data rates as "auto, both floors off" whenever any other attribute
+// changed, switching off the 2.4GHz floor the controller keeps.
+func TestAccWLAN_minimumDataRateSurvivesUnrelatedUpdate(t *testing.T) {
+	name := acctest.RandomWithPrefix("tfacc")
+	subnet, vlan := pt.GetTestVLAN(t)
+
+	var seeded *unifi.WLAN
+	readLive := func(s *terraform.State) (*unifi.WLAN, error) {
+		rs, ok := s.RootModule().Resources["unifi_wlan.test"]
+		if !ok {
+			return nil, errors.New("unifi_wlan.test not found in state")
+		}
+		return testClient.GetWLAN(context.Background(), rs.Primary.Attributes["site"], rs.Primary.ID)
+	}
+
+	AcceptanceTest(t, AcceptanceTestCase{
+		Steps: []resource.TestStep{
+			{
+				// No rates configured: the controller's automatic rates apply.
+				Config: testAccWLANConfigProxyArp(name, subnet, vlan, false),
+				Check: func(s *terraform.State) error {
+					w, err := readLive(s)
+					if err != nil {
+						return err
+					}
+					seeded = w
+					return resource.TestCheckResourceAttr("unifi_wlan.test", "minimum_data_rate_2g_kbps",
+						minimumDataRateAttr(w.MinrateNgEnabled, w.MinrateNgDataRateKbps))(s)
+				},
+			},
+			{
+				// Change only an unrelated attribute.
+				Config: testAccWLANConfigProxyArp(name, subnet, vlan, true),
+				Check: func(s *terraform.State) error {
+					w, err := readLive(s)
+					if err != nil {
+						return err
+					}
+					if w.MinrateSettingPreference != seeded.MinrateSettingPreference ||
+						w.MinrateNgEnabled != seeded.MinrateNgEnabled || w.MinrateNgDataRateKbps != seeded.MinrateNgDataRateKbps ||
+						w.MinrateNaEnabled != seeded.MinrateNaEnabled {
+						return fmt.Errorf("minimum data rates changed by an unrelated update: before %s/%t/%d/%t, after %s/%t/%d/%t",
+							seeded.MinrateSettingPreference, seeded.MinrateNgEnabled, seeded.MinrateNgDataRateKbps, seeded.MinrateNaEnabled,
+							w.MinrateSettingPreference, w.MinrateNgEnabled, w.MinrateNgDataRateKbps, w.MinrateNaEnabled)
+					}
+					return nil
+				},
+			},
+		},
+	})
+}
+
+// minimumDataRateAttr is the state value of a band's minimum data rate attribute.
+func minimumDataRateAttr(enabled bool, kbps int) string {
+	if !enabled {
+		return "0"
+	}
+	return strconv.Itoa(kbps)
 }
 
 func testAccWLANBaseConfig(name string, subnet *net.IPNet, vlan int) string {
@@ -609,4 +689,21 @@ resource "unifi_wlan" "test" {
 	minimum_data_rate_5g_kbps = %[3]d
 }
 `, name, min2g, min5g)
+}
+
+func testAccWLANConfigMinimumDataRatePreference(name string, subnet *net.IPNet, vlan int, preference string) string {
+	return testAccWLANBaseConfig(name, subnet, vlan) + fmt.Sprintf(`
+resource "unifi_wlan" "test" {
+	name          = "%[1]s-wpapsk"
+	network_id    = unifi_network.test.id
+	passphrase    = "12345678"
+	ap_group_ids  = [data.unifi_ap_group.default.id]
+	user_group_id = data.unifi_user_group.default.id
+	security      = "wpapsk"
+
+	multicast_enhance = true
+
+	minimum_data_rate_setting_preference = %[2]q
+}
+`, name, preference)
 }
