@@ -15,6 +15,9 @@ import (
 	"github.com/filipowm/terraform-provider-unifi/internal/provider/base"
 )
 
+// wlanControllerManaged ends the description of every Optional+Computed setting below.
+const wlanControllerManaged = "When unset, the controller's current value is kept."
+
 var (
 	wlanValidMinimumDataRate2g = []int{1000, 2000, 5500, 6000, 9000, 11000, 12000, 18000, 24000, 36000, 48000, 54000}
 	wlanValidMinimumDataRate5g = []int{6000, 9000, 12000, 18000, 24000, 36000, 48000, 54000}
@@ -278,6 +281,125 @@ func ResourceWLAN() *schema.Resource {
 					Type: schema.TypeString,
 				},
 			},
+			"roaming_assistant_5g_enabled": {
+				Description: "Enable the 5GHz roaming assistant, which disconnects clients whose signal drops below " +
+					"`roaming_assistant_5g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming " +
+					"assistant (e.g. 10.0.162) ignore it. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"roaming_assistant_5g_rssi": {
+				Description:  "Signal strength threshold of the 5GHz roaming assistant in dBm, `-80` to `-60`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(-80, -60),
+			},
+			"roaming_assistant_6g_enabled": {
+				Description: "Enable the 6GHz roaming assistant, which disconnects clients whose signal drops below " +
+					"`roaming_assistant_6g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming " +
+					"assistant (e.g. 10.0.162) ignore it. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"roaming_assistant_6g_rssi": {
+				Description:  "Signal strength threshold of the 6GHz roaming assistant in dBm, `-90` to `-70`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(-90, -70),
+			},
+			"dtim_mode": {
+				Description: "DTIM (Delivery Traffic Indication Message) mode: `default` uses the controller's DTIM periods, " +
+					"`custom` the periods in `dtim_2g`, `dtim_5g` and `dtim_6g`. A new WLAN defaults to `default`. " + wlanControllerManaged,
+				Type:         schema.TypeString,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.StringInSlice([]string{"default", "custom"}, false),
+			},
+			"dtim_2g": {
+				Description:  "DTIM period for 2.4GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"dtim_5g": {
+				Description:  "DTIM period for 5GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"dtim_6g": {
+				Description:  "DTIM period for 6GHz, `1` to `255`. Used when `dtim_mode` is `custom`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 255),
+			},
+			"group_rekey": {
+				Description: "Group key (GTK) rekey interval in seconds, `60` to `86400`. A new WLAN defaults to `3600`. " +
+					"Disabling rekeying (`0`) is not supported. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(60, 86400),
+			},
+			"wpa3_fast_roaming": {
+				Description: "Enable 802.11r fast roaming for WPA3 clients. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"mlo_enabled": {
+				Description: "Enable Wi-Fi 7 Multi-Link Operation (MLO) on supporting access points. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"optimize_iot_wifi_connectivity": {
+				Description: "Optimize connectivity for IoT devices on this WLAN. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"enhanced_iot": {
+				Description: "Enable enhanced IoT connectivity on this WLAN. " + wlanControllerManaged,
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+			},
+			"iapp_enabled": {
+				Description: "Enable the Inter-Access Point Protocol (IAPP), which shares client state between APs for faster roaming. " +
+					"Some controller versions (e.g. 10.0.162) keep IAPP enabled and ignore `false`. " + wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"rrm_enabled": {
+				Description: "Enable 802.11k Radio Resource Management, which gives clients a list of neighbouring APs to roam to. " +
+					wlanControllerManaged,
+				Type:     schema.TypeBool,
+				Optional: true,
+				Computed: true,
+			},
+			"sae_anti_clogging": {
+				Description:  "Number of open WPA3 SAE handshakes before the AP requires an anti-clogging token, `1` to `99999`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 99999),
+			},
+			"sae_sync": {
+				Description:  "Maximum number of WPA3 SAE synchronization errors before a handshake is aborted, `1` to `99999`. " + wlanControllerManaged,
+				Type:         schema.TypeInt,
+				Optional:     true,
+				Computed:     true,
+				ValidateFunc: validation.IntBetween(1, 99999),
+			},
 		},
 	}
 }
@@ -285,7 +407,11 @@ func ResourceWLAN() *schema.Resource {
 // resourceWLANGetResourceData builds a fresh unifi.WLAN from the Terraform data. Use it for
 // Create, where there is no existing object to preserve.
 func resourceWLANGetResourceData(d *schema.ResourceData, meta interface{}) (*unifi.WLAN, error) {
-	w := &unifi.WLAN{}
+	// Defaults for a new WLAN; the matching attributes override them when configured.
+	w := &unifi.WLAN{
+		GroupRekey: 3600,
+		DTIMMode:   "default",
+	}
 	if err := resourceWLANApplyResourceData(d, meta, w); err != nil {
 		return nil, err
 	}
@@ -442,8 +568,6 @@ func resourceWLANApplyResourceData(d *schema.ResourceData, meta interface{}, w *
 	w.Enabled = true
 	w.NameCombineEnabled = true
 
-	w.GroupRekey = 3600
-	w.DTIMMode = "default"
 	w.No2GhzOui = no2ghzOui
 	w.L2Isolation = l2Isolation
 	w.ProxyArp = proxyArp
@@ -459,7 +583,46 @@ func resourceWLANApplyResourceData(d *schema.ResourceData, meta interface{}, w *
 	w.MinrateNaEnabled = minRate5g != 0
 	w.MinrateNaDataRateKbps = minRate5g
 
+	overlayWLANControllerManaged(d, w)
+
 	return nil
+}
+
+// overlayWLANControllerManaged copies the Optional+Computed settings onto w only when the plan
+// changes them, so an unset attribute keeps the value w already holds (the live value on Update,
+// the defaults on Create).
+func overlayWLANControllerManaged(d *schema.ResourceData, w *unifi.WLAN) {
+	for key, field := range map[string]any{
+		"roaming_assistant_5g_enabled":   &w.RoamingAssistantNaEnabled,
+		"roaming_assistant_5g_rssi":      &w.RoamingAssistantNaRssi,
+		"roaming_assistant_6g_enabled":   &w.RoamingAssistant6EEnabled,
+		"roaming_assistant_6g_rssi":      &w.RoamingAssistant6ERssi,
+		"dtim_mode":                      &w.DTIMMode,
+		"dtim_2g":                        &w.DTIMNg,
+		"dtim_5g":                        &w.DTIMNa,
+		"dtim_6g":                        &w.DTIM6E,
+		"group_rekey":                    &w.GroupRekey,
+		"wpa3_fast_roaming":              &w.WPA3FastRoaming,
+		"mlo_enabled":                    &w.MloEnabled,
+		"optimize_iot_wifi_connectivity": &w.OptimizeIotWifiConnectivity,
+		"enhanced_iot":                   &w.EnhancedIot,
+		"iapp_enabled":                   &w.IappEnabled,
+		"rrm_enabled":                    &w.RrmEnabled,
+		"sae_anti_clogging":              &w.SaeAntiClogging,
+		"sae_sync":                       &w.SaeSync,
+	} {
+		if !d.HasChange(key) {
+			continue
+		}
+		switch p := field.(type) {
+		case *bool:
+			*p, _ = d.Get(key).(bool)
+		case *int:
+			*p, _ = d.Get(key).(int)
+		case *string:
+			*p, _ = d.Get(key).(string)
+		}
+	}
 }
 
 func resourceWLANCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
@@ -551,6 +714,24 @@ func resourceWLANSetResourceData(resp *unifi.WLAN, d *schema.ResourceData, site 
 		"pmf_mode":                  resp.PMFMode,
 		"minimum_data_rate_2g_kbps": minRate2g,
 		"minimum_data_rate_5g_kbps": minRate5g,
+
+		"roaming_assistant_5g_enabled":   resp.RoamingAssistantNaEnabled,
+		"roaming_assistant_5g_rssi":      resp.RoamingAssistantNaRssi,
+		"roaming_assistant_6g_enabled":   resp.RoamingAssistant6EEnabled,
+		"roaming_assistant_6g_rssi":      resp.RoamingAssistant6ERssi,
+		"dtim_mode":                      resp.DTIMMode,
+		"dtim_2g":                        resp.DTIMNg,
+		"dtim_5g":                        resp.DTIMNa,
+		"dtim_6g":                        resp.DTIM6E,
+		"group_rekey":                    resp.GroupRekey,
+		"wpa3_fast_roaming":              resp.WPA3FastRoaming,
+		"mlo_enabled":                    resp.MloEnabled,
+		"optimize_iot_wifi_connectivity": resp.OptimizeIotWifiConnectivity,
+		"enhanced_iot":                   resp.EnhancedIot,
+		"iapp_enabled":                   resp.IappEnabled,
+		"rrm_enabled":                    resp.RrmEnabled,
+		"sae_anti_clogging":              resp.SaeAntiClogging,
+		"sae_sync":                       resp.SaeSync,
 	} {
 		if err := d.Set(key, value); err != nil {
 			return diag.FromErr(err)

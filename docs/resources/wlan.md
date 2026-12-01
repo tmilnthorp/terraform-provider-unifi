@@ -72,8 +72,15 @@ resource "unifi_wlan" "wifi" {
 
 - `ap_group_ids` (Set of String) IDs of the AP groups that should broadcast this SSID. Used to control which access points broadcast this network.
 - `bss_transition` (Boolean) Enable BSS Transition Management to help clients roam between APs more efficiently. Defaults to `true`.
+- `dtim_2g` (Number) DTIM period for 2.4GHz, `1` to `255`. Used when `dtim_mode` is `custom`. When unset, the controller's current value is kept.
+- `dtim_5g` (Number) DTIM period for 5GHz, `1` to `255`. Used when `dtim_mode` is `custom`. When unset, the controller's current value is kept.
+- `dtim_6g` (Number) DTIM period for 6GHz, `1` to `255`. Used when `dtim_mode` is `custom`. When unset, the controller's current value is kept.
+- `dtim_mode` (String) DTIM (Delivery Traffic Indication Message) mode: `default` uses the controller's DTIM periods, `custom` the periods in `dtim_2g`, `dtim_5g` and `dtim_6g`. A new WLAN defaults to `default`. When unset, the controller's current value is kept.
+- `enhanced_iot` (Boolean) Enable enhanced IoT connectivity on this WLAN. When unset, the controller's current value is kept.
 - `fast_roaming_enabled` (Boolean) Enable 802.11r Fast BSS Transition for seamless roaming between APs. Requires client device support. Defaults to `false`.
+- `group_rekey` (Number) Group key (GTK) rekey interval in seconds, `60` to `86400`. A new WLAN defaults to `3600`. Disabling rekeying (`0`) is not supported. When unset, the controller's current value is kept.
 - `hide_ssid` (Boolean) When enabled, the access points will not broadcast the network name (SSID). Clients will need to manually enter the SSID to connect.
+- `iapp_enabled` (Boolean) Enable the Inter-Access Point Protocol (IAPP), which shares client state between APs for faster roaming. Some controller versions (e.g. 10.0.162) keep IAPP enabled and ignore `false`. When unset, the controller's current value is kept.
 - `is_guest` (Boolean) Mark this as a guest network. Guest networks are isolated from other networks and can have special restrictions like captive portals.
 - `l2_isolation` (Boolean) Isolates wireless clients from each other at layer 2 (ethernet) level. When enabled, devices on this WLAN cannot communicate directly with each other, improving security especially for guest networks or IoT devices. Each client can only communicate with the gateway/router. Defaults to `false`.
 - `mac_filter_enabled` (Boolean) Enable MAC address filtering to control network access based on client MAC addresses. Works in conjunction with `mac_filter_list` and `mac_filter_policy`.
@@ -83,9 +90,11 @@ resource "unifi_wlan" "wifi" {
   * `deny` - Block listed MAC addresses Defaults to `deny`.
 - `minimum_data_rate_2g_kbps` (Number) Minimum data rate for 2.4GHz devices in Kbps. Use `0` to disable. Valid values: `1000`, `2000`, `5500`, `6000`, `9000`, `11000`, `12000`, `18000`, `24000`, `36000`, `48000`,  and `54000`
 - `minimum_data_rate_5g_kbps` (Number) Minimum data rate for 5GHz devices in Kbps. Use `0` to disable. Valid values: `6000`, `9000`, `12000`, `18000`, `24000`, `36000`, `48000`,  and `54000`
+- `mlo_enabled` (Boolean) Enable Wi-Fi 7 Multi-Link Operation (MLO) on supporting access points. When unset, the controller's current value is kept.
 - `multicast_enhance` (Boolean) Enable multicast enhancement to convert multicast traffic to unicast for better reliability and performance, especially for applications like video streaming.
 - `network_id` (String) ID of the network (VLAN) for this SSID. Used to assign the WLAN to a specific network segment.
 - `no2ghz_oui` (Boolean) When enabled, devices from specific manufacturers (identified by their OUI - Organizationally Unique Identifier) will be prevented from connecting on 2.4GHz and forced to use 5GHz. This improves overall network performance by ensuring capable devices use the less congested 5GHz band. Common examples include newer smartphones and laptops. Defaults to `true`.
+- `optimize_iot_wifi_connectivity` (Boolean) Optimize connectivity for IoT devices on this WLAN. When unset, the controller's current value is kept.
 - `passphrase` (String, Sensitive) The WPA pre-shared key (password) for the network. Required when security is not set to `open`.
 - `pmf_mode` (String) Protected Management Frames (PMF) mode. It cannot be disabled if using WPA3. Valid values are:
   * `required` - All clients must support PMF (required for WPA3)
@@ -93,6 +102,13 @@ resource "unifi_wlan" "wifi" {
   * `disabled` - PMF is disabled (not compatible with WPA3) Defaults to `disabled`.
 - `proxy_arp` (Boolean) Enable ARP proxy on this WLAN. When enabled, the UniFi controller will respond to ARP requests on behalf of clients, reducing broadcast traffic and potentially improving network performance. This is particularly useful in high-density wireless environments. Defaults to `false`.
 - `radius_profile_id` (String) ID of the RADIUS profile to use for WPA Enterprise authentication (when security is 'wpaeap'). Reference existing profiles using the `unifi_radius_profile` data source.
+- `roaming_assistant_5g_enabled` (Boolean) Enable the 5GHz roaming assistant, which disconnects clients whose signal drops below `roaming_assistant_5g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming assistant (e.g. 10.0.162) ignore it. When unset, the controller's current value is kept.
+- `roaming_assistant_5g_rssi` (Number) Signal strength threshold of the 5GHz roaming assistant in dBm, `-80` to `-60`. When unset, the controller's current value is kept.
+- `roaming_assistant_6g_enabled` (Boolean) Enable the 6GHz roaming assistant, which disconnects clients whose signal drops below `roaming_assistant_6g_rssi` so they re-associate with a closer AP. Controllers without the per-WLAN roaming assistant (e.g. 10.0.162) ignore it. When unset, the controller's current value is kept.
+- `roaming_assistant_6g_rssi` (Number) Signal strength threshold of the 6GHz roaming assistant in dBm, `-90` to `-70`. When unset, the controller's current value is kept.
+- `rrm_enabled` (Boolean) Enable 802.11k Radio Resource Management, which gives clients a list of neighbouring APs to roam to. When unset, the controller's current value is kept.
+- `sae_anti_clogging` (Number) Number of open WPA3 SAE handshakes before the AP requires an anti-clogging token, `1` to `99999`. When unset, the controller's current value is kept.
+- `sae_sync` (Number) Maximum number of WPA3 SAE synchronization errors before a handshake is aborted, `1` to `99999`. When unset, the controller's current value is kept.
 - `schedule` (Block List) Time-based access control configuration for the wireless network. Allows automatic enabling/disabling of the network on specified schedules. (see [below for nested schema](#nestedblock--schedule))
 - `site` (String) The name of the UniFi site where the wireless network should be created. If not specified, the default site will be used.
 - `uapsd` (Boolean) Enable Unscheduled Automatic Power Save Delivery to improve battery life for mobile devices. Defaults to `false`.
@@ -103,6 +119,7 @@ resource "unifi_wlan" "wifi" {
 
 Cannot express a 6GHz selection — use `wlan_bands` for that. When neither this nor `wlan_bands` is set, the controller's default (all supported bands) applies.
 - `wlan_bands` (Set of String) Radio bands to broadcast this SSID on (modern multi-band field, supersedes `wlan_band` and supports 6GHz). Valid values for each element: `2g`, `5g`, `6g`. Note that 6GHz requires WPA3 (or WPA3 transition mode) and a 6GHz-capable access point. When set, the legacy `wlan_band` field is derived from it and `setting_preference` is forced to `manual`, matching UniFi UI behavior.
+- `wpa3_fast_roaming` (Boolean) Enable 802.11r fast roaming for WPA3 clients. When unset, the controller's current value is kept.
 - `wpa3_support` (Boolean) Enable WPA3 security protocol. Requires security to be set to `wpapsk` and PMF mode to be enabled. WPA3 provides enhanced security features over WPA2.
 - `wpa3_transition` (Boolean) Enable WPA3 transition mode, which allows both WPA2 and WPA3 clients to connect. This provides backward compatibility while gradually transitioning to WPA3. Requires security to be set to `wpapsk` and `wpa3_support` to be true.
 
