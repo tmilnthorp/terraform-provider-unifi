@@ -10,7 +10,7 @@ require (
 	github.com/apparentlymart/go-cidr v1.1.1
 	github.com/biter777/countries v1.7.5
 	github.com/deckarep/golang-set/v2 v2.9.0
-	github.com/filipowm/go-unifi v1.9.3
+	github.com/filipowm/go-unifi v1.9.4
 	github.com/hashicorp/go-cty v1.5.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/terraform-plugin-docs v0.25.0
